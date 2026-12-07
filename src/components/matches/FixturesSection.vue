@@ -42,9 +42,9 @@ const competitionOptions = computed(() => [
 ])
 
 const emptyMessage = computed(() => {
-  if (filter.value === 'upcoming') return 'No upcoming fixtures for this selection have been published yet.'
-  if (filter.value === 'completed') return 'No completed matches for this selection yet.'
-  return 'No matches found for this selection.'
+  if (filter.value === 'upcoming') return 'No upcoming fixtures in the current calendar window.'
+  if (filter.value === 'completed') return 'No recent results in the current calendar window.'
+  return 'No matches in the current calendar window for this selection.'
 })
 </script>
 
@@ -54,7 +54,11 @@ const emptyMessage = computed(() => {
       <SectionHeading
         eyebrow="Calendar"
         title="Fixtures"
-        :description="season ? `All Manchester United matches of the ${season} season available from the data provider.` : null"
+        :description="
+          season
+            ? `Recent results and upcoming fixtures for ${season} — not the full season list.`
+            : 'Recent results and upcoming fixtures — not the full season list.'
+        "
       />
 
       <div v-motion-fade-up class="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -103,8 +107,8 @@ const emptyMessage = computed(() => {
 
         <p class="mt-8 flex items-start gap-2 text-xs leading-relaxed text-muted">
           <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          Only competitions covered by the football-data.org free plan are listed, so domestic cup ties may be
-          missing. Times are shown in your local time zone.
+          Only a rolling window of matches is shown (the live feed caps the list). August–early-season games
+          may be missing. Times are in your local time zone.
         </p>
       </template>
     </div>

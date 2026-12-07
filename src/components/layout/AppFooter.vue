@@ -16,7 +16,9 @@ const developerLinks: Array<{ label: string; href: string; external: boolean; ic
 ]
 
 const sources = [
-  { label: 'football-data.org', href: 'https://www.football-data.org/', note: 'Fixtures, results, squad, table, scorers' },
+  { label: 'Sportscore', href: 'https://sportscore.com/developers/', note: 'Live fixtures and results in the browser' },
+  { label: 'worldcup26.ir', href: 'https://worldcup26.ir/football-api', note: 'Premier League table, squad and scorers' },
+  { label: 'football-data.org', href: 'https://www.football-data.org/', note: 'Local development and static fallback snapshot' },
   { label: 'manutd.com', href: 'https://www.manutd.com/en', note: 'Player photos from the official website' },
   { label: 'BBC Sport RSS', href: 'https://www.bbc.co.uk/sport/football/teams/manchester-united', note: 'Latest news headlines' },
   {
@@ -99,7 +101,7 @@ const sources = [
     <div class="border-t border-white/10">
       <div class="container-page flex flex-col gap-2 py-6 text-xs text-white/40 sm:flex-row sm:justify-between">
         <p>© {{ year }} Manchester United Fan Portal · Independent fan project</p>
-        <p>Football data provided by football-data.org</p>
+        <p>Live football data from Sportscore and worldcup26.ir · fallback football-data.org</p>
       </div>
     </div>
   </footer>

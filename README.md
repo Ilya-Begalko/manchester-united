@@ -101,18 +101,18 @@
 | Анимации | `@vueuse/motion`, CSS-переходы |
 | Утилиты | `@vueuse/core`, иконки `lucide-vue-next` |
 | HTTP | `axios` на клиенте, `fetch` на сервере |
-| Данные в проде | Снимок JSON, который GitHub Actions скачивает при сборке; `fast-xml-parser` для RSS |
+| Данные в проде | Живые запросы из браузера к публичным API (CORS); JSON из сборки — запасной снимок |
 
 ---
 
 ## Источники данных
 
-- **[football-data.org](https://www.football-data.org/) (бесплатный тариф, API v4)** — все футбольные данные. Используются ровно 4 эндпоинта:
-  - `GET /teams/66/matches` — все матчи МЮ в сезоне (Next Match, Latest Results, Fixtures, Hero);
-  - `GET /teams/66` — информация о клубе, тренер и состав (Squad, эмблема в шапке);
-  - `GET /competitions/PL/standings` — таблица АПЛ (Standings, Statistics);
-  - `GET /competitions/PL/scorers?limit=100` — бомбардиры АПЛ, отфильтрованные по МЮ (Statistics, карточки игроков).
-- **[BBC Sport RSS](https://www.bbc.co.uk/sport/football/teams/manchester-united)** — лента новостей клуба (`feeds.bbci.co.uk/sport/football/teams/manchester-united/rss.xml`).
+- **Продакшен (GitHub Pages)** — браузер сам ходит в публичные API без ключа:
+  - [Sportscore](https://sportscore.com/developers/) — последние и ближайшие матчи МЮ (включая еврокубки);
+  - [worldcup26.ir](https://worldcup26.ir/football-api) — таблица АПЛ, состав и голы/ассисты игроков;
+  - [RSS2JSON](https://api.rss2json.com) + BBC Sport RSS — новости.
+- **Локально (`npm run dev`)** — по-прежнему [football-data.org](https://www.football-data.org/) v4 через Vite-прокси (ключ не попадает в бандл).
+- **[BBC Sport RSS](https://www.bbc.co.uk/sport/football/teams/manchester-united)** — лента новостей клуба.
 - **[Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Oldtraffordstadpano.jpg)** — панорама «Олд Траффорд», автор LiamUK, лицензия CC BY-SA 3.0.
 - **Фото игроков** — API их не предоставляет, поэтому вместо фото показываются нейтральные плейсхолдеры с инициалами.
 
@@ -125,7 +125,7 @@
 Ключ football-data.org никогда не попадает в браузер. Логика запросов живёт в `server/` и используется в двух окружениях:
 
 - **Локально** — Vite-плагин `server/vitePlugin.ts` подключает обработчики как middleware в `vite dev`. Браузер ходит на `/api/*`.
-- **В продакшене** — во время `vite build` те же обработчики скачивают данные и кладут JSON в `dist/data`. Сайт на GitHub Pages читает эти файлы. Ключ есть только в секрете GitHub Actions.
+- **В продакшене** — `src/services/liveData.ts` запрашивает публичные CORS-API напрямую. Если живой запрос упал, читается JSON из `dist/data` (снимок со сборки). Ключ football-data.org в бандл не попадает.
 
 Ключевые механизмы:
 
@@ -153,7 +153,7 @@
 - **`composables/createResource.ts`** — фабрика общего (app-wide) состояния для одного источника данных: `data`, `error`, `loading`, `loaded`, `isEmpty`, `retry`. Первый потребитель запускает запрос, остальные секции используют то же состояние — поэтому, например, матчи загружаются один раз для Hero, Next Match, Latest Results и Fixtures.
 - **`composables/use*.ts`** — производные данные поверх ресурсов (ближайший матч, сыгранные матчи, фильтры состава, топ бомбардиров и т. д.).
 
-Локально полная загрузка страницы стоит не более 4 запросов к football-data.org. На GitHub Pages страница читает уже скачанный снимок и к API не обращается.
+Локально полная загрузка страницы стоит не более 4 запросов к football-data.org. На GitHub Pages страница делает несколько публичных запросов из браузера и не зависит от минут GitHub Actions.
 
 ---
 
@@ -184,7 +184,7 @@ manchester-united/
 │   ├── composables/            # createResource, useMatches, useSquad, useStandings,
 │   │                           # useStatistics, useNews, useNow, useActiveSection, useReducedMotion
 │   ├── plugins/motion.ts       # Пресеты анимаций @vueuse/motion
-│   ├── services/               # apiClient и сервисы по эндпоинтам
+│   ├── services/               # apiClient, liveData (прод) и сервисы по эндпоинтам
 │   ├── types/                  # match, player, standings, statistics, news
 │   ├── utils/                  # date, football, scroll
 │   ├── App.vue
@@ -230,17 +230,19 @@ npm run dev
 | --- | --- |
 | `npm run dev` | Dev-сервер Vite с прокси `/api/*` |
 | `npm run build` | Проверка типов (`vue-tsc -b`), скачивание данных и продакшен-сборка в `dist/` |
-| `npm run preview` | Локальный просмотр сборки. Данные берутся из `dist/data`, собранных предыдущей командой |
+| `npm run preview` | Локальный просмотр сборки. В проде данные грузятся живыми запросами |
 
 ---
 
 ## Публикация через GitHub Actions
 
-Workflow `.github/workflows/ci.yml` на каждый push в `main`, по расписанию раз в час и вручную:
+Workflow `.github/workflows/ci.yml` на каждый push в `main`, на pull request и вручную:
 
 1. Собирает сайт (`npm run build`).
-2. Во время сборки скачивает матчи, состав, таблицу, бомбардиров и новости. Ключ берётся из секрета репозитория `FOOTBALL_DATA_API_KEY` и в бандл не попадает.
+2. Кладёт запасной JSON-снимок (ключ `FOOTBALL_DATA_API_KEY` только в секрете Actions).
 3. Публикует `dist` на GitHub Pages.
+
+После публикации приложение само подтягивает счёт из браузера. Actions нужны, чтобы выкатить изменение **кода**, а не чтобы пересобирать данные после каждой игры.
 
 Один раз в настройках репозитория:
 
@@ -253,8 +255,9 @@ Workflow `.github/workflows/ci.yml` на каждый push в `main`, по ра�
 
 ## Ограничения
 
-- **Бесплатный тариф football-data.org** покрывает 12 турниров (АПЛ, Лига чемпионов и др.). Кубок Англии, Кубок лиги и часть еврокубков могут отсутствовать в календаре.
-- **10 запросов в минуту** к API — отсюда серверный кэш и ограничитель в 9 запросов/мин. При холодном кэше и всплеске трафика возможен ответ «Request limit reached».
+- **Календарь в проде** ограничен публичным виджетом (~30 матчей: недавние + ближайшие). Полный сезон есть в локальном football-data.org.
+- **Публичные live-API** без ключа могут изменить контракт или ограничить CORS; тогда страница откатится на снимок со сборки.
+- **Локальный football-data.org**: 10 запросов в минуту — серверный кэш и ограничитель в 9 запросов/мин.
 - **Нет фото игроков** — API их не отдаёт, используются плейсхолдеры.
 - **Номера игроков** отображаются, только если их публикует провайдер.
 - **Бомбардиры — только Премьер-лига**; голы в других турнирах не учитываются.

@@ -1,5 +1,6 @@
 import axios, { AxiosError } from 'axios'
 import { MAN_UNITED_ID, PREMIER_LEAGUE_CODE } from '@/utils/football'
+import { loadLiveFootball, loadLiveNews } from './liveData'
 
 export class ApiError extends Error {
   readonly status: number | null
@@ -52,7 +53,7 @@ export function apiGet<T>(url: string, params: Record<string, string | number> =
   return request
 }
 
-/** Production has no API server: `vite build` writes these files into `dist/data`. */
+/** Last-resort snapshot from `vite build`; production prefers live public APIs. */
 const STATIC_FILES: Record<string, string> = {
   [`teams/${MAN_UNITED_ID}/matches`]: 'matches.json',
   [`teams/${MAN_UNITED_ID}`]: 'team.json',
@@ -87,12 +88,18 @@ export function footballGet<T>(path: string, params: Record<string, string | num
   if (import.meta.env.PROD) {
     const file = STATIC_FILES[path]
     if (!file) return Promise.reject(new ApiError('Requested resource is not allowed.', 400))
-    return staticGet<T>(file, options)
+    return loadLiveFootball(path, options?.force ?? false)
+      .then((data) => data as T)
+      .catch(() => staticGet<T>(file, options))
   }
   return apiGet<T>('/football', { path, ...params }, options)
 }
 
 export function newsGet<T>(options?: { force?: boolean }) {
-  if (import.meta.env.PROD) return staticGet<T>('news.json', options)
+  if (import.meta.env.PROD) {
+    return loadLiveNews(options?.force ?? false)
+      .then((data) => data as T)
+      .catch(() => staticGet<T>('news.json', options))
+  }
   return apiGet<T>('/news', {}, options)
 }
